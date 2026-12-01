@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0d1117">
 <title>Tic-Tac-Toe — Foltz</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -50,13 +51,27 @@
   }
   button.active { border-color: #39d353; color: #39d353; }
   footer { margin-top: 12px; font-size: 11px; color: #484f58; letter-spacing: 1px; }
-  @media (max-width: 420px) {
-    #board { grid-template-columns: repeat(3, 88px); grid-template-rows: repeat(3, 88px); }
-    .cell { font-size: 44px; }
+  footer a { color: #7d8590; }
+  .levels { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; }
+  .levels[hidden] { display: none; }
+  .stats { display: flex; gap: 24px; justify-content: center; margin-top: 10px; font-size: 12px; color: #7d8590; letter-spacing: 1px; }
+  .stats b { color: #39d353; font-size: 16px; margin-left: 6px; }
+  #mute { position: fixed; top: 6px; right: 6px; width: 40px; height: 40px; padding: 0; font-size: 16px; }
+  @media (max-width: 420px), (max-height: 700px) {
+    .wrap { padding: 8px; }
+    header { font-size: 20px; }
+    .scores { margin: 8px 0; }
+    #board { grid-template-columns: repeat(3, 84px); grid-template-rows: repeat(3, 84px); }
+    .cell { font-size: 42px; }
+    .row { flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    button { padding: 10px 12px; min-height: 40px; }
+    .levels { margin-bottom: 8px; }
+    footer .keys { display: none; }
   }
 </style>
 </head>
 <body>
+<button id="mute" title="mute" aria-label="mute">♪</button>
 <div class="wrap">
   <header>TIC-TAC-TOE<span>//FOLTZ</span></header>
   <div class="scores">
@@ -64,15 +79,21 @@
     <div id="st">TIES<b>0</b></div>
     <div id="so">O<b>0</b></div>
   </div>
+  <div class="levels" role="group" aria-label="cpu level">
+    <button data-level="easy">EASY</button>
+    <button data-level="medium">MEDIUM</button>
+    <button data-level="hard">IMPOSSIBLE</button>
+  </div>
   <div id="board"></div>
   <div id="msg">your move</div>
+  <div class="stats"><div>WIN STREAK<b id="streak">0</b></div><div>BEST<b id="record">0</b></div></div>
   <div class="row">
     <button id="m1" class="active">1P vs CPU</button>
     <button id="m2">2 PLAYERS</button>
     <button id="rs">RESTART</button>
     <button id="rz">RESET SCORE</button>
   </div>
-  <footer>click a square or press 1-9 · r = restart</footer>
+  <footer><span class="keys">click a square or press 1-9, r = restart<br></span>more: <a href="../snake-game/">snake</a> / <a href="../adivinhe-o-jogador/">guess the player</a></footer>
 </div>
 <script>
 "use strict";
@@ -82,7 +103,10 @@ const msgEl = document.getElementById("msg");
 const m1Btn = document.getElementById("m1");
 const m2Btn = document.getElementById("m2");
 const cells = [];
-let board, turn, over, mode, scores, muted, AC;
+let board, turn, over, mode, scores, muted, AC, cpuTimer, level, run;
+try { level = localStorage.getItem("fz_ttt_level") || "medium"; } catch (e) { level = "medium"; }
+try { run = JSON.parse(localStorage.getItem("fz_ttt_run")) || { streak: 0, best: 0 }; }
+catch (e) { run = { streak: 0, best: 0 }; }
 try { scores = JSON.parse(localStorage.getItem("fz_ttt_scores")) || { x: 0, ties: 0, o: 0 }; }
 catch (e) { scores = { x: 0, ties: 0, o: 0 }; }
 try { muted = localStorage.getItem("fz_ttt_mute") === "1"; } catch (e) { muted = false; }
@@ -140,7 +164,38 @@ function bestMove(b) {
   }
   return bi;
 }
+function lineMove(b, mark) {
+  for (const w of WINS) {
+    const empty = w.filter(i => !b[i]);
+    if (empty.length === 1 && w.filter(i => b[i] === mark).length === 2) return empty[0];
+  }
+  return -1;
+}
+function cpuMove(b) {
+  if (level === "hard") return bestMove(b);
+  if (level === "medium") {
+    const win = lineMove(b, "o");
+    if (win >= 0) return win;
+    const block = lineMove(b, "x");
+    if (block >= 0) return block;
+  }
+  const free = b.map((v, i) => v ? -1 : i).filter(i => i >= 0);
+  return free.length ? free[(Math.random() * free.length) | 0] : -1;
+}
+function cpuTurn() {
+  clearTimeout(cpuTimer);
+  cpuTimer = setTimeout(() => {
+    if (over || turn !== "o" || mode !== 1) return;
+    const m = cpuMove(board.slice());
+    if (m >= 0) play(m, true);
+  }, 380);
+}
 function render() {
+  document.getElementById("streak").textContent = run.streak;
+  document.getElementById("record").textContent = run.best;
+  document.querySelector(".levels").hidden = mode !== 1;
+  document.querySelectorAll("[data-level]").forEach(b => b.classList.toggle("active", b.dataset.level === level));
+  document.getElementById("mute").style.opacity = muted ? "0.35" : "1";
   document.querySelector("#sx b").textContent = scores.x;
   document.querySelector("#st b").textContent = scores.ties;
   document.querySelector("#so b").textContent = scores.o;
@@ -164,10 +219,16 @@ function finish(w) {
     scores[w.who]++; msgEl.textContent = w.who + " wins";
     beep(w.who === "x" ? 700 : 420, 0.25);
   }
+  if (mode === 1) {
+    run.streak = w.who === "x" ? run.streak + 1 : 0;
+    run.best = Math.max(run.best, run.streak);
+    try { localStorage.setItem("fz_ttt_run", JSON.stringify(run)); } catch (e) {}
+  }
   saveScores(); render();
 }
-function play(i) {
-  if (over || board[i]) return;
+function play(i, fromCpu) {
+  if (over || board[i] || (mode === 1 && turn === "o" && !fromCpu)) return;
+  if (navigator.vibrate && !fromCpu && !muted) { try { navigator.vibrate(12); } catch (e) {} }
   board[i] = turn;
   beep(turn === "x" ? 520 : 440, 0.08);
   const w = winner(board);
@@ -176,22 +237,15 @@ function play(i) {
   turn = turn === "x" ? "o" : "x";
   render();
   msgEl.textContent = mode === 1 && turn === "o" ? "cpu thinking…" : (turn === "x" ? "x to move" : "o to move");
-  if (mode === 1 && turn === "o" && !over) {
-    setTimeout(() => {
-      if (over) return;
-      const m = bestMove(board.slice());
-      if (m >= 0) play(m);
-    }, 380);
-  }
+  if (mode === 1 && turn === "o" && !over) cpuTurn();
 }
 function newRound(starter) {
+  clearTimeout(cpuTimer);
   board = ["","","","","","","","",""];
   turn = starter || "x"; over = false;
   msgEl.textContent = turn === "x" ? "x to move" : "o to move";
   render();
-  if (mode === 1 && turn === "o") {
-    setTimeout(() => { if (!over) { const m = bestMove(board.slice()); if (m >= 0) play(m); } }, 380);
-  }
+  if (mode === 1 && turn === "o") cpuTurn();
 }
 for (let i = 0; i < 9; i++) {
   const el = document.createElement("div");
@@ -219,14 +273,22 @@ document.getElementById("rz").addEventListener("click", () => {
 document.addEventListener("keydown", e => {
   if (e.key >= "1" && e.key <= "9") play(+e.key - 1);
   else if (e.key === "r" || e.key === "R") newRound("x");
-  else if (e.key === "m" || e.key === "M") {
-    muted = !muted;
-    try { localStorage.setItem("fz_ttt_mute", muted ? "1" : "0"); } catch (e2) {}
-  }
+  else if (e.key === "m" || e.key === "M") toggleMute();
 });
+function toggleMute() {
+  muted = !muted;
+  try { localStorage.setItem("fz_ttt_mute", muted ? "1" : "0"); } catch (e) {}
+  render();
+}
+document.getElementById("mute").addEventListener("click", toggleMute);
+document.querySelectorAll("[data-level]").forEach(button => button.addEventListener("click", () => {
+  level = button.dataset.level;
+  try { localStorage.setItem("fz_ttt_level", level); } catch (e) {}
+  run.streak = 0;
+  newRound("x");
+}));
 mode = 1;
 newRound("x");
-render();
 </script>
 </body>
 </html>

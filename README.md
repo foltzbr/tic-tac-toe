@@ -1,29 +1,26 @@
-# tic-tac-toe
+Português | [English](README.en.md) | [Español](README.es.md)
 
-tic-tac-toe in one single html file. no libs, no assets.
+# Tic-Tac-Toe
 
-play against an unbeatable cpu or a friend on the same screen.
+<img src="demo.gif" alt="Jogo da velha rodando no celular" align="right" width="240">
 
-## play
+Jogo da velha num arquivo HTML só. Contra a máquina ou contra um amigo na mesma tela.
 
-open `index.html` in any browser. that's it.
+**[Jogar agora](https://foltzbr.github.io/tic-tac-toe/)**
 
-## controls
+## Como jogar
 
-| key | does |
-|---|---|
-| click / tap | place mark |
-| 1-9 | place mark |
-| r | restart round |
-| m | mute |
+Toque numa casa. No computador também vale 1 a 9, R recomeça e M silencia.
 
-## stuff inside
+## O que tem dentro
 
-- minimax cpu, good luck beating it
-- 1P and 2P modes
-- scoreboard saved in the browser, RESET SCORE wipes it
-- clicks made with webaudio, zero audio files
+- Três níveis: fácil, médio e impossível (minimax, boa sorte).
+- Sequência de vitórias e recorde salvos no navegador.
+- Modo para duas pessoas.
+- Som feito na hora, sem arquivo de áudio.
 
-## license
+<br clear="right">
 
-MIT — see [LICENSE](LICENSE)
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).
